@@ -1,8 +1,59 @@
+# name: Compile dan Hapus Duplikat
+
+# on:
+#   schedule:
+#     # Berjalan otomatis setiap hari Senin pukul 01:00 UTC (08:00 WIB)
+#     - cron: '0 23 * * *'
+#   workflow_dispatch: # Memungkinkan Anda menjalankan workflow ini secara manual dari tombol di GitHub
+
+# permissions:
+#   contents: write
+
+# jobs:
+#   compile:
+#     runs-on: ubuntu-latest
+    
+#     steps:
+#       - name: Checkout repository
+#         uses: actions/checkout@v4
+        
+#       - name: Setup Python
+#         uses: actions/setup-python@v5
+#         with:
+#           python-version: '3.10'
+          
+#       - name: Install dependencies
+#         run: |
+#           python -m pip install --upgrade pip
+#           # TAMBAHKAN openpyxl agar pandas bisa membaca & menulis file .xlsx
+#           pip install pandas openpyxl
+          
+#       - name: Run compile script
+#         run: python compile.py
+        
+#       - name: Commit and push results
+#         run: |
+#           git config --local user.email "github-actions[bot]@users.noreply.github.com"
+#           git config --local user.name "github-actions[bot]"
+          
+#           # Daftarkan semua file hasil perubahan skrip ke Git stage
+#           git add Bisnis_Master*.xlsx
+          
+#           # Cek apakah ada perubahan file sebelum melakukan commit agar tidak eror
+#           if ! git diff --staged --quiet; then
+#             git commit -m "Weekly compile: update master file $(date +'%Y-%m-%d')"
+#             # Menggunakan tolak-balik otomatis (pull rebase) jika ada konflik kecil di server GitHub
+#             git pull --rebase origin main
+#             git push
+#           else
+#             echo "Tidak ada perubahan data pada file Master Excel. Melewati proses commit."
+#           fi
+
 name: Compile dan Hapus Duplikat
 
 on:
   schedule:
-    # Berjalan otomatis setiap hari Senin pukul 01:00 UTC (08:00 WIB)
+    # Berjalan otomatis setiap hari pukul 23:00 UTC (06:00 WIB)
     - cron: '0 23 * * *'
   workflow_dispatch: # Memungkinkan Anda menjalankan workflow ini secara manual dari tombol di GitHub
 
@@ -16,6 +67,31 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          # WAJIB: Ambil seluruh riwayat commit agar Git bisa mengecek tanggal asli file
+          fetch-depth: 0
+
+      - name: Hapus file Excel dari bulan November ke bawah
+        run: |
+          # Tentukan batas waktu (hapus semua file sebelum 1 Desember tahun berjalan)
+          BATAS_WAKTU="$(date +'%Y')-12-01"
+          
+          # Cari semua file .xlsx dan .xls di repository
+          find . -type f \( -name "*.xlsx" -o -name "*.xls" \) | while read -r file; do
+            # Kecualikan file Bisnis_Master agar tidak ikut terhapus
+            if [[ "$(basename "$file")" == Bisnis_Master* ]]; then
+              continue
+            fi
+            
+            # Ambil tanggal commit terakhir dari file tersebut (format YYYY-MM-DD)
+            TANGGAL_FILE=$(git log -1 --format="%ad" --date=short -- "$file")
+            
+            # Bandingkan tanggal: jika lebih kecil dari 1 Desember, hapus dari Git & disk
+            if [[ -n "$TANGGAL_FILE" && "$TANGGAL_FILE" < "$BATAS_WAKTU" ]]; then
+              echo "Menghapus file lama: $file (Tanggal commit: $TANGGAL_FILE)"
+              git rm "$file"
+            fi
+          done
         
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -25,7 +101,6 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          # TAMBAHKAN openpyxl agar pandas bisa membaca & menulis file .xlsx
           pip install pandas openpyxl
           
       - name: Run compile script
@@ -33,18 +108,18 @@ jobs:
         
       - name: Commit and push results
         run: |
-          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.email "github-actions[bot]@https://github.com"
           git config --local user.name "github-actions[bot]"
           
-          # Daftarkan semua file hasil perubahan skrip ke Git stage
+          # Daftarkan perubahan pada file Master Excel (file yang dihapus lewat 'git rm' otomatis masuk stage)
           git add Bisnis_Master*.xlsx
           
-          # Cek apakah ada perubahan file sebelum melakukan commit agar tidak eror
+          # Cek apakah ada perubahan (penghapusan file atau update master) sebelum commit
           if ! git diff --staged --quiet; then
-            git commit -m "Weekly compile: update master file $(date +'%Y-%m-%d')"
-            # Menggunakan tolak-balik otomatis (pull rebase) jika ada konflik kecil di server GitHub
+            git commit -m "Cleanup & compile: hapus excel lama dan update master $(date +'%Y-%m-%d')"
             git pull --rebase origin main
             git push
           else
-            echo "Tidak ada perubahan data pada file Master Excel. Melewati proses commit."
+            echo "Tidak ada perubahan data atau file yang dihapus. Melewati proses commit."
           fi
+
