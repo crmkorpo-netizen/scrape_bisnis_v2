@@ -13,7 +13,7 @@ import pandas as pd
 from bs4 import BeautifulSoup
 from lxml import etree
 
-async def scrape_bisnis_playwright(start_page=1, end_page=50):
+async def scrape_bisnis_playwright(start_page=1, end_page=5):
     async with async_playwright() as p:
         # Launch Chromium with args to avoid automation flags
         browser = await p.chromium.launch(
