@@ -156,7 +156,7 @@ async def scrape_bisnis_playwright(start_page=1, end_page=17):
                 title = title_list[0].strip() if title_list else 'na'
 
                 # Date
-                date_list = dom.xpath('//div[contains(@class, "detailsAttributeDates")]/text()') or dom.xpath('//span[contains(@class, "date")]/text()')
+                date_list = dom.xpath('//div[contains(@class, "ui-article-meta-date text-xs leading-[normal] text-[#585858]")]/text()') or dom.xpath('//span[contains(@class, "date")]/text()')
                 date = date_list[0].strip() if date_list else 'na'
 
                 # Link
